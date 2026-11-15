@@ -1,0 +1,39 @@
+# 生成的数据集（体积大，不要进 Git）
+data/
+outputs/
+runs/
+*.npy
+*.pt
+*.pth
+*.ckpt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# 环境
+.venv/
+venv/
+env/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+.ipynb_checkpoints/
+
+# 允许随仓库发布的示意图（放在 docs/assets/ 下）
+!docs/assets/*.png

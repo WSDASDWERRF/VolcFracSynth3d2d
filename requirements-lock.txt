@@ -1,0 +1,6 @@
+# 字节级复现论文正式合成集所用的实测环境（Python 3.11.4 / Windows）
+numpy==2.2.6
+scipy==1.15.3
+opencv-python-headless==4.11.0
+Pillow==11.1.0
+scikit-image==0.25.2

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geosyn-volc-3d2d"
+version = "1.0.0"
+description = "Physics-gated 3D+2D synthetic micro-CT generator for volcanic rock fracture segmentation"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24,<3",
+    "scipy>=1.10",
+    "opencv-python-headless>=4.8",
+    "Pillow>=10",
+    "scikit-image>=0.20",
+]
+
+[project.scripts]
+geosyn-volc = "geosyn.generate:main"
+
+# 仓库地址请在发布时按实际情况写入 [project.urls] 的 Homepage 字段。
+
+[tool.setuptools]
+packages = ["geosyn"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
