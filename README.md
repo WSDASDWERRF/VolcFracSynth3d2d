@@ -145,4 +145,4 @@ git push -u origin main
 
 ## 10. 许可
 
-本仓库自有代码采用 [MIT](LICENSE)。第三方参考实现的归属与限制见 [NOTICE.md](NOTICE.md)。
+本仓库自有代码采用 [MIT](LICENSE)。
