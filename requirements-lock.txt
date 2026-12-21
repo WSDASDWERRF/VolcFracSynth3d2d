@@ -1,4 +1,4 @@
-# 字节级复现论文正式合成集所用的实测环境（Python 3.11.4 / Windows）
+# Tested environment used for byte-level reproduction of the paper dataset (Python 3.11.4 / Windows)
 numpy==2.2.6
 scipy==1.15.3
 opencv-python-headless==4.11.0

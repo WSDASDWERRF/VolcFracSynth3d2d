@@ -1,4 +1,4 @@
-# 生成的数据集（体积大，不要进 Git）
+# Generated datasets (large; do not commit to Git)
 data/
 outputs/
 runs/
@@ -22,12 +22,12 @@ dist/
 *.egg-info/
 .eggs/
 
-# 环境
+# Environments
 .venv/
 venv/
 env/
 
-# 编辑器 / 系统
+# Editors / operating systems
 .vscode/
 .idea/
 .DS_Store
@@ -35,5 +35,8 @@ Thumbs.db
 *.swp
 .ipynb_checkpoints/
 
-# 允许随仓库发布的示意图（放在 docs/assets/ 下）
+# Illustrations allowed to ship with the repository (kept under docs/assets/)
 !docs/assets/*.png
+
+# Local temporary artefacts (all-black placeholder images, etc.)
+/img.png

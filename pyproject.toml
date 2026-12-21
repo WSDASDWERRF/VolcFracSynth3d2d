@@ -20,7 +20,7 @@ dependencies = [
 [project.scripts]
 geosyn-volc = "geosyn.generate:main"
 
-# 仓库地址请在发布时按实际情况写入 [project.urls] 的 Homepage 字段。
+# The repository URL can be added to [project.urls] Homepage if desired.
 
 [tool.setuptools]
 packages = ["geosyn"]

@@ -22,11 +22,11 @@ def test_sensitivity_is_finite_and_nontrivial():
 def test_binary_permeability_ordering():
     blank = np.zeros((100, 100), np.uint8)
     stripe = blank.copy()
-    stripe[48:52, :] = 1          # x 向贯通缝
+    stripe[48:52, :] = 1          # x-spanning fracture
     k0 = darcy.permeability(blank, grid=50, kappa=1000)
     k1 = darcy.permeability(stripe, grid=50, kappa=1000)
     assert np.allclose(k0, 1.0, atol=1e-10)
-    assert k1[0] > k0[0] + 1.0    # 沿缝方向流量显著上升
+    assert k1[0] > k0[0] + 1.0    # flow along the fracture direction increases markedly
 
 
 def test_pool_volume_conservation():

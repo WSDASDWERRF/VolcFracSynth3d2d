@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 def test_shipped_config_matches_default_config():
     with open(os.path.join(ROOT, "configs", "fused_default.json"), encoding="utf-8") as f:
         shipped = json.load(f)
-    # 内置常量含 tuple，JSON 里是 list；按 JSON 归一化后比较
+    # Built-in constants contain tuples while JSON stores lists; compare after normalising through JSON
     normalized = json.loads(json.dumps(fused.default_config(), ensure_ascii=False))
     assert shipped == normalized
 

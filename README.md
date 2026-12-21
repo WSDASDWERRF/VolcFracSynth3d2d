@@ -1,96 +1,96 @@
 # VolcFracSynth 3D+2D
 
-火山岩显微 CT 裂缝分割的**物理约束合成数据生成器**：三维 Fisher 裂缝面体给出跨切片连通性、倾角与期次切割，二维算子给出方位场、缝壁粗糙度、开度谱与 CT 成像退化，最后用立方律、Darcy 流、逾渗贯通簇与 REV 做拒绝采样门禁。
+A **physics-gated synthetic data generator** for fracture segmentation in micro-CT images of volcanic rocks. A 3D volume of Fisher-distributed fracture planes provides cross-slice connectivity, dip and generation cross-cutting; 2D operators provide the orientation field, fracture-wall roughness, aperture spectrum and CT imaging degradation; finally, the cubic law, Darcy flow, percolating clusters and REV analysis act as rejection-sampling gates.
 
 > A physics-gated 3D+2D synthetic data generator for volcanic-rock micro-CT fracture segmentation. Labels come from the construction process; no manual gold standard and no real CT slices are shipped.
 
-本仓库是从一篇完整论文项目中**单独抽出的可复现代码**：只保留合成数据生成、物理门禁、Darcy 求解与校验工具，去掉了训练、评测、绘图和稿件脚本，也不需要原项目的任何路径或数据。
+This repository is a **standalone, reproducible code extract** from a full paper project: it retains only synthetic data generation, physics gating, the Darcy solver and validation tools. Training, evaluation, plotting and manuscript scripts have been removed, and no paths or data from the original project are required.
 
 ---
 
-## 1. 这套代码解决什么
+## 1. What this code provides
 
-真实火山岩显微 CT 的裂缝标注成本高、多期次世代混杂、暗色开启缝与亮色矿物充填脉在灰度上极性相反。直接拿自然图像裂缝数据集做预训练会把「亮背景 + 粗裂缝」的先验带进来。本生成器用可审计的构造过程产出预训练样本：
+Annotating fractures in real volcanic-rock micro-CT volumes is costly, multiple fracture generations are mixed together, and dark open fractures and bright mineral-filled veins have opposite gray-level polarity. Pretraining directly on natural-image crack datasets would import a "bright background + thick crack" prior. This generator produces pretraining samples through an auditable construction process:
 
-| 环节 | 3D 面体提供 | 2D 算子提供 | 物理门禁 |
+| Stage | 3D plane volume | 2D operators | Physics gate |
 |---|---|---|---|
-| 几何 | 三维粗糙裂缝面、倾角、世代切割、切片间连续 | von Mises 方位场、GRF 缝壁扰动、幂律迹长、对数正态开度 | 前景率区间、贯通簇 |
-| 岩相 | 带状气孔、杏仁体、斑晶椭球 | 多倍频 Perlin 基质织构、杏仁体暗环 | REV 变异系数 |
-| 成像 | 多矿物线性衰减系数场 | Beer–Lambert 投影、泊松计数噪声、PSF、环形伪影 | 立方律导纳 + Darcy 等效 K |
-| 域对齐 | — | 真实域灰度经验 CDF 直方图匹配 | — |
+| Geometry | 3D rough fracture planes, dip, generation cross-cutting, inter-slice continuity | von Mises orientation field, GRF wall perturbation, power-law trace length, log-normal aperture | foreground-ratio range, spanning cluster |
+| Lithofacies | banded vesicles, amygdales, phenocryst ellipsoids | multi-octave Perlin matrix texture, dark amygdale rims | REV coefficient of variation |
+| Imaging | multi-mineral linear attenuation coefficient field | Beer–Lambert projection, Poisson count noise, PSF, ring artifacts | cubic-law admittance + Darcy equivalent K |
+| Domain alignment | — | empirical gray-level CDF histogram matching to the real domain | — |
 
-三个裂缝世代：G1 冷凝收缩节理（近共轭、集中度高）、G2 构造破裂缝（单一优势方位、迹长最大、充填比例最高）、G3 风化微裂隙（近各向同性、短而密）。
+Three fracture generations: G1 cooling-contraction joints (near-conjugate, high concentration), G2 tectonic fractures (single dominant orientation, longest traces, highest filling ratio), and G3 weathering micro-fractures (near-isotropic, short and dense).
 
-生成样例（灰度 / 标签 / 红色叠加 / 开度图，两行两张切片）：
+Generated examples (gray level / label / red overlay / aperture map, two rows of two slices):
 
-![生成样例](docs/assets/pipeline_preview.png)
+![Generated examples](docs/assets/pipeline_preview.png)
 
 ---
 
-## 2. 安装
+## 2. Installation
 
 ```bash
-git clone <your-repo-url> geosyn-volc-3d2d
-cd geosyn-volc-3d2d
+git clone https://github.com/WSDASDWERRF/VolcFracSynth3d2d
+cd VolcFracSynth3d2d
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Python 3.9+。生成阶段**不需要 GPU、不需要 torch**；只有调用 `admittance_torch()` 时才按需导入 torch。
+Python 3.9 or newer is required. A CPU is sufficient for generation; **no GPU and no torch are needed**. For byte-level reproduction of the paper dataset, use the pinned versions in `requirements-lock.txt` instead. RAM and disk requirements depend on the chosen `--size`, `--depth` and number of slices and have not been benchmarked separately; no additional hardware is required beyond a standard desktop machine.
 
-## 3. 快速开始
+## 3. Quick start
 
 ```bash
-# 冒烟：5 张切片，约 30 秒（CPU）
+# Smoke test: 5 slices, about 30 seconds on CPU
 python -m geosyn.generate fused --n-train 5 --n-val 0 --out data/smoke
 
-# 论文正式集：240 训练 + 60 验证，共 300 张
+# Paper dataset: 240 train + 60 validation, 300 slices in total
 python -m geosyn.generate fused --n-train 240 --n-val 60 --out data/synthetic_volc
 
-# 导出可编辑的默认配置，改完用 --config 传回
+# Export the editable default configuration, then pass it back with --config
 python -m geosyn.generate fused --print-config > my_config.json
 python -m geosyn.generate fused --config my_config.json --n-train 240 --n-val 60 --out data/custom
 
-# 旧二维 GeoSyn-2D 基线（对照用，无三维连通性与物理门禁）
+# Legacy 2D GeoSyn-2D baseline (for comparison only; no 3D connectivity or physics gate)
 python -m geosyn.generate legacy --n-train 240 --n-val 60 --out data/synthetic_2d
 ```
 
-`python -m geosyn.fused --help` 与 `python -m geosyn.generate --help` 都可查看全部参数；安装后可等价使用 `geosyn-volc` 命令。
+`python -m geosyn.fused --help` and `python -m geosyn.generate --help` both list all options; after installation, the equivalent `geosyn-volc` command is also available.
 
-## 4. 输出格式
+## 4. Output format
 
 ```
 data/synthetic_volc/
-├── params.json        # 完整配置 + 命令行参数，可审计
-├── metadata.json      # 每张切片的质检与物理报告
-├── preview.png        # 灰度 / 掩膜 / 叠加 / 开度四列预览
+├── params.json        # full configuration + command-line arguments, auditable
+├── metadata.json      # per-slice quality-control and physics report
+├── preview.png        # four-column preview: gray / mask / overlay / aperture
 ├── train/  └── val/
-│   ├── images/        # 00000.png  uint8 灰度 CT
-│   ├── masks/         # 00000.png  uint8 0/255，线状不连续面
-│   ├── masks_open/    # 00000.png  开启缝（暗、导水）
-│   ├── masks_filled/  # 00000.png  矿物充填脉（亮、封堵）
-│   ├── adm/           # 00000.npy  float32 开度图
-│   └── fill/          # 00000.npy  float32 充填分数图
+│   ├── images/        # 00000.png  uint8 grayscale CT
+│   ├── masks/         # 00000.png  uint8 0/255, linear discontinuities
+│   ├── masks_open/    # 00000.png  open fractures (dark, permeable)
+│   ├── masks_filled/  # 00000.png  mineral-filled veins (bright, sealed)
+│   ├── adm/           # 00000.npy  float32 aperture map
+│   └── fill/          # 00000.npy  float32 filling-fraction map
 ```
 
-`masks = masks_open | masks_filled`，气孔与斑晶**不是**标签。详见 [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md)。
+`masks = masks_open | masks_filled`; vesicles and phenocrysts are **not** labels. See [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) for details.
 
-## 5. 复现性（已实测）
+## 5. Reproducibility (verified)
 
-把开源版生成的样本与论文归档的正式合成集逐字节比对：
+Samples from the open-source release were compared byte-for-byte against the paper's archived synthetic dataset:
 
-| 通道 | 训练前 5 张 | 验证前 3 张 |
+| Channel | First 5 training slices | First 3 validation slices |
 |---|---:|---:|
 | `images` | 5 / 5 | 3 / 3 |
 | `masks` | 5 / 5 | 3 / 3 |
 | `adm` | 5 / 5 | 3 / 3 |
-| `metadata.json` 的 `physics`、`orientation`、前景率、灰度均值 | 全部相同 | — |
+| `metadata.json`: `physics`, `orientation`, foreground ratio, mean gray level | all identical | — |
 
-开源版额外写出 `masks_open`、`masks_filled`、`fill` 三个物理通道；论文归档集只保留 `images/masks/adm` 三个通道，共有部分完全一致。所有随机性由 `numpy.random.default_rng(seed)` 控制，同一 seed 可完全复算；`scripts/check_determinism.py` 会做两次生成并逐字节比较。
+The open-source release additionally writes the three physical channels `masks_open`, `masks_filled` and `fill`; the paper archive keeps only `images`/`masks`/`adm`, and the shared channels are identical. All randomness is controlled by `numpy.random.default_rng(seed)`, so the same seed reproduces the same output exactly; `scripts/check_determinism.py` generates the data twice and compares the results byte-for-byte.
 
-灰度 CDF 来自 W21 训练段的 40 张真实 CT 切片，但仓库只发布 **256 个聚合分位点**（`configs/gray_cdf_w21.json`），不含任何原始像素。要换成自有岩心，用 `core.cdf_from_images()` 重算即可。版本与数值细节见 [docs/REPRODUCE.md](docs/REPRODUCE.md)。
+The gray-level CDF is derived from 40 real CT slices from the W21 training block, but the repository ships only **256 aggregated quantiles** (`configs/gray_cdf_w21.json`) and no raw pixels. To substitute your own core, recompute it with `core.cdf_from_images()`. Version and numeric details are given in [docs/REPRODUCE.md](docs/REPRODUCE.md) and [docs/PIPELINE.md](docs/PIPELINE.md).
 
-## 6. 校验与测试
+## 6. Validation and tests
 
 ```bash
 python scripts/verify_dataset.py --root data/smoke --strict
@@ -98,51 +98,39 @@ python scripts/check_determinism.py --n 2
 python -m pytest -q
 ```
 
-`verify_dataset.py` 检查目录完整性、图像／掩膜尺寸与二值性、`open|filled == mask`、开度与充填图形状、前景率区间、每条记录的物理门禁报告与有限 K。CI 在 Ubuntu + Python 3.11 上跑全部单测。
+`verify_dataset.py` checks directory completeness, image/mask size and binarity, `open|filled == mask`, aperture and filling-fraction map shapes, the foreground-ratio interval, the physics gate report for every record, and finiteness of K. CI runs the full unit-test suite on Ubuntu with Python 3.10, 3.11 and 3.12 (`.github/workflows/ci.yml`).
 
-## 7. 边界（不要误读）
+## 7. Scope and boundaries (do not misinterpret)
 
-- `K_mean` 是两点通量有限体积解出的**相对等效导纳**（基质 = 1），不是岩心驱替实测渗透率，不能换算绝对渗透率。
-- 标签由构造过程给出，不是人工金标准；真实岩心评测用的参考分割来自 Fiji/ImageJ 的 TWS 软件，不在本仓库内。
-- 本仓库只发布生成器，不发布真实 CT 数据、模型权重、训练代码与论文结果表。
-- 关于「本生成算法是否优于其他合成生成器」，只在与旧二维 GeoSyn-2D 的同协议头对头对照中验证过；未跑同协议的外部生成器不宣称更优。
+- `K_mean` is a **relative equivalent admittance** obtained from a two-point finite-volume flux solution (matrix = 1). It is not a core-flooding permeability measurement and cannot be converted to an absolute permeability.
+- Labels come from the construction process, not from a manual gold standard; the reference segmentation used to evaluate real cores comes from the Fiji/ImageJ TWS software and is not part of this repository.
+- This repository releases only the generator; it does not release real CT data, model weights, training code or the paper's result tables.
+- Claims that this generator outperforms other synthetic generators have been verified only in a head-to-head comparison with the legacy 2D GeoSyn-2D under the same protocol; no superiority is claimed over external generators that have not been compared under that protocol.
 
-## 8. 目录
+## 8. Repository layout
 
 ```
 geosyn/
-  core.py         三世代地质先验、圆周统计、灰度 CDF 对齐
-  physics.py      立方律 / 逾渗 / REV / Beer-Lambert / 拒绝采样门禁
-  darcy.py        稳态单相 Darcy 有限体积求解器（纯 numpy + scipy）
-  fused.py        3D+2D 正式生成器与配置系统
-  legacy2d.py     旧二维基线
-  admittance.py   开启缝 / 充填脉区分的导纳场
-  generate.py     命令行入口
-configs/          默认参数与真实域灰度 CDF
-scripts/          数据集校验、确定性复核
-tests/            单元测试
-docs/             算法、数据格式、复现说明
+  core.py         three-generation geological prior, circular statistics, gray-level CDF alignment
+  physics.py      cubic law / percolation / REV / Beer-Lambert / rejection-sampling gate
+  darcy.py        steady single-phase Darcy finite-volume solver (pure numpy + scipy)
+  fused.py        3D+2D production generator and configuration system
+  legacy2d.py     legacy 2D baseline
+  admittance.py   admittance field distinguishing open fractures from filled veins
+  generate.py     command-line entry point
+configs/          default parameters and real-domain gray-level CDF
+scripts/          dataset validation, determinism check
+tests/            unit tests
+docs/             algorithm, data format and reproduction notes
 ```
 
-## 9. 发布到 GitHub
+## 9. Paper, data, and code availability
 
-仓库已初始化（`main` 分支）且全部源码已暂存，本地 Git 未配置提交身份，因此没有代做提交。按下面三步完成：
+- **Paper**: "Digital Characterization of Multiscale Microfracture Networks in Volcanic Rocks under Few-Shot and Limited-Annotation Conditions: Physics-Informed Synthesis and Admittance Consistency Assessment"
+- **Companion model repository**: https://github.com/WSDASDWERRF/GeoTopoNet
+- **Synthetic dataset archive**: https://doi.org/10.6084/m9.figshare.35013475
+- **Contact**: yuyunliang@jlu.edu.cn, College of Earth Sciences, Jilin University
 
-```bash
-git config user.name "你的名字"
-git config user.email "你的 GitHub 邮箱"
-git commit -m "Initial release: GeoSyn-Volc 3D+2D synthetic generator"
-```
+## 10. License
 
-在 GitHub 网页端新建一个空仓库（不要勾选初始化 README），然后：
-
-```bash
-git remote add origin https://github.com/<用户名>/geosyn-volc-3d2d.git
-git push -u origin main
-```
-
-推送前可再跑一次 `python -m pytest -q`。`data/`、`*.npy`、模型权重与虚拟环境都已在 `.gitignore` 中，不会被提交；仓库只含源码、配置、文档、单测和一张 127 KB 的样例图。
-
-## 10. 许可
-
-本仓库自有代码采用 [MIT](LICENSE)。
+Code in this repository is released under the [MIT license](LICENSE). Attribution and restrictions for third-party references are described in [NOTICE.md](NOTICE.md).
